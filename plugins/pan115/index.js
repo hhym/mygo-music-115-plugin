@@ -159,6 +159,10 @@ async function verify(cookie) {
 }
 
 export async function setSetting({ key, value } = {}) {
+  if (key === "musicPath" || key === "bookPath" || key === "minePath" || key === "rootCid") {
+    pathCache.clear();
+    return;
+  }
   if (key !== "cookie") return;
   const cookie = normalizeCookie(value);
   if (!cookie) {
@@ -224,6 +228,59 @@ function rootCid() {
   return /^\d+$/.test(raw) ? raw : "0";
 }
 
+// 侧栏三个分类：都是「网盘里某个文件夹」，路径相对根目录 CID
+const CATEGORIES = [
+  { key: "music", page: "cat:music", title: "音乐", setting: "musicPath", fallback: "音乐" },
+  { key: "book", page: "cat:book", title: "听书", setting: "bookPath", fallback: "听书" },
+  { key: "mine", page: "cat:mine", title: "我的音乐", setting: "minePath", fallback: "我的音乐" },
+];
+
+const pathCache = new Map();
+
+function catByPage(page) {
+  return CATEGORIES.find((cat) => cat.page === String(page || "")) || null;
+}
+
+function catPath(cat) {
+  const raw = String(host.setting(cat.setting) || "").trim();
+  return raw || cat.fallback;
+}
+
+// 「音乐」「媒体/听书」这种相对路径 → 从根目录逐级按名字找文件夹；也接受纯 CID
+async function resolvePath(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  if (/^\d+$/.test(text)) return text;
+  const key = text + "@" + rootCid();
+  if (pathCache.has(key)) return pathCache.get(key);
+  const parts = text
+    .replace(/\\/g, "/")
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  let cid = rootCid();
+  for (const part of parts) {
+    let page;
+    try {
+      page = await listFiles(cid, 0);
+    } catch (_) {
+      return "";
+    }
+    const lower = part.toLowerCase();
+    const hit = page.items
+      .filter((item) => isFolderItem(item))
+      .map((item) => ({ cid: folderCidOf(item), name: String(item.n || "") }))
+      .find((f) => f.cid && (f.name === part || f.name.toLowerCase() === lower));
+    if (!hit) return "";
+    const parent = cid;
+    cid = hit.cid;
+    rememberDir(cid, hit.name, parent);
+  }
+  pathCache.set(key, cid);
+  if (pathCache.size > 60) pathCache.delete(pathCache.keys().next().value);
+  return cid;
+}
+
 function extOf(name) {
   const match = String(name || "").match(/\.([a-z0-9]{1,5})$/i);
   return match ? match[1].toLowerCase() : "";
@@ -275,6 +332,22 @@ function parentOf(cid) {
   const parents = stored("dirParents", {});
   const value = parents[String(cid)];
   return value === undefined ? "" : value;
+}
+
+// 从根目录一路拼下来的路径，给页面副标题用
+function dirPath(cid) {
+  const parts = [];
+  const root = rootCid();
+  let cur = String(cid || "");
+  let guard = 0;
+  while (cur && cur !== root && guard++ < 12) {
+    parts.unshift(dirName(cur));
+    const parent = parentOf(cur);
+    if (parent === "" || parent === cur) break;
+    cur = parent;
+  }
+  const base = dirName(root);
+  return base + (parts.length ? " / " + parts.join(" / ") : "");
 }
 
 async function listFiles(cid, offset, { audioOnly = false } = {}) {
@@ -340,12 +413,15 @@ function audioShow(item, parentCid) {
   };
 }
 
-function folderShow(cid, name, count) {
+function folderShow(cid, name, count, path) {
   return {
     id: folderId(cid),
     name: name || dirName(cid),
     imageUrl: "",
-    description: "115 网盘文件夹" + (count ? " · " + count + " 个音频" : ""),
+    description:
+      "115 网盘文件夹" +
+      (count ? " · " + count + " 个音频" : "") +
+      (path ? " · " + path : ""),
     category: "文件夹",
     total: Number(count) || 0,
   };
@@ -474,6 +550,13 @@ export async function home() {
       { title: "文件夹", shows: folders, empty: "这个目录下没有子文件夹" },
       { title: "音频文件", shows: audios, empty: "这个目录下没有音频" },
       {
+        title: "分类",
+        links: CATEGORIES.map((cat) => ({
+          title: cat.title + "（" + catPath(cat) + "）",
+          page: cat.page,
+        })),
+      },
+      {
         title: "去哪里找",
         links: [
           { title: "浏览整个目录（" + dirName(cid) + "）", page: "root" },
@@ -494,7 +577,7 @@ function summarize(items, parentCid, { foldersToo }) {
       const id = folderCidOf(item);
       if (!id) continue;
       rememberDir(id, item.n, parentCid);
-      folders.push(folderShow(id, String(item.n || "")));
+      folders.push(folderShow(id, String(item.n || ""), 0, dirPath(parentCid) + " / " + String(item.n || "")));
     } else if (isAudio(item.n)) {
       audios.push(audioShow(item, parentCid));
     }
@@ -503,28 +586,56 @@ function summarize(items, parentCid, { foldersToo }) {
   return { folders, audios };
 }
 
-async function dirPage(cid, pageNumber) {
+async function dirPage(cid, pageNumber, { title, emptyText } = {}) {
   const page = Math.max(1, Number(pageNumber) || 1);
   const offset = (page - 1) * PAGE_SIZE;
   const data = await listFiles(cid, offset);
   const { folders, audios } = summarize(data.items, cid, { foldersToo: true });
   if (page === 1 && !folders.length && !audios.length) {
-    throw fail("unavailable", dirName(cid) + " 里没有文件夹或音频文件");
+    throw fail(
+      "unavailable",
+      emptyText || dirPath(cid) + " 里没有文件夹或音频文件",
+    );
   }
   const sections = [];
   if (folders.length) sections.push({ title: "文件夹", shows: folders });
   sections.push({ title: "音频文件", shows: audios, empty: "这个目录下没有音频" });
   sections.push({ title: "返回 / 翻页", links: dirLinks(cid, page, data.hasMore) });
   return {
-    title: dirName(cid) + (page > 1 ? " · 第 " + page + " 页" : ""),
-    subtitle: "共 " + data.count + " 项，其中音频可播",
+    title: (title || dirName(cid)) + (page > 1 ? " · 第 " + page + " 页" : ""),
+    subtitle: "网盘路径：" + dirPath(cid) + " · 共 " + data.count + " 项，其中音频可播",
     sections,
   };
+}
+
+// 侧栏分类页：音乐 / 听书 / 我的音乐 各自对应网盘里的一个文件夹
+async function catPage(cat, pageNumber) {
+  const raw = catPath(cat);
+  const cid = await resolvePath(raw);
+  if (!cid) {
+    throw fail(
+      "unavailable",
+      "网盘里找不到「" + raw + "」。请到设置里把「" + cat.title + " · 文件夹路径」改成实际路径（相对根目录 CID，例如「媒体/音乐」），或直接填文件夹 CID。",
+    );
+  }
+  const result = await dirPage(cid, pageNumber, {
+    title: cat.title,
+    emptyText: dirPath(cid) + " 里没有文件夹或音频文件",
+  });
+  result.subtitle = result.subtitle.replace("网盘路径：" + dirPath(cid), "网盘路径：" + dirPath(cid) + "（" + cat.title + "）");
+  return result;
 }
 
 export async function browse({ page } = {}) {
   const raw = String(page || "root");
   if (raw === "root") return dirPage(rootCid(), 1);
+  const cat = catByPage(raw);
+  if (cat) return catPage(cat, 1);
+  const catMatch = raw.match(/^cat:([a-z]+):(\d+)$/);
+  if (catMatch) {
+    const item = CATEGORIES.find((c) => c.key === catMatch[1]);
+    if (item) return catPage(item, catMatch[2]);
+  }
   const match = raw.match(/^dir:(\d+):(\d+)$/);
   if (match) return dirPage(match[1], match[2]);
   if (raw === "shows") return { title: "我的订阅", sections: [{ title: "我的订阅", shows: await shows() }] };

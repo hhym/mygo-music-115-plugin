@@ -2,7 +2,7 @@
   "id": "pan115",
   "name": "115网盘",
   "description": "把 115 网盘当曲库：文件夹是专辑，音频文件是曲目；网页扫码登录，目录浏览，115 直链播放。",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "minAppVersion": "0.1.20",
   "main": "index.js",
   "icon": "icon.png",
@@ -40,8 +40,23 @@
       "builtin": "home"
     },
     {
-      "title": "我的网盘",
+      "title": "全部文件",
       "page": "root",
+      "icon": "album"
+    },
+    {
+      "title": "音乐",
+      "page": "cat:music",
+      "icon": "album"
+    },
+    {
+      "title": "听书",
+      "page": "cat:book",
+      "icon": "podcast"
+    },
+    {
+      "title": "我的音乐",
+      "page": "cat:mine",
       "icon": "album"
     },
     {
@@ -62,6 +77,21 @@
       "label": "根目录 CID",
       "help": "只在这个文件夹里找专辑和音频，留空或填 0 表示网盘根目录。在 115 网页版打开「全部文件」，地址栏 https://115.com/storage/allfiles?cid= 后面那串数字就是。",
       "link": "https://115.com/storage/allfiles?cid=0&mode=wangpan"
+    },
+    {
+      "key": "musicPath",
+      "label": "音乐 · 文件夹路径",
+      "help": "相对「根目录 CID」的路径，如「音乐」或「媒体/音乐」；也可以直接填文件夹 CID。留空表示用「音乐」这个名字。"
+    },
+    {
+      "key": "bookPath",
+      "label": "听书 · 文件夹路径",
+      "help": "同上。留空表示用「听书」。"
+    },
+    {
+      "key": "minePath",
+      "label": "我的音乐 · 文件夹路径",
+      "help": "同上。留空表示用「我的音乐」。"
     }
   ]
 }
