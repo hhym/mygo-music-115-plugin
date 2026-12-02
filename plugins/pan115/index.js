@@ -24,6 +24,21 @@ const UA =
 const REFERER = WEB + "/";
 const PAGE_SIZE = 1000;
 const STREAM_TTL = 20 * 60 * 1000;
+// 专辑/文件夹的封面：11 套黑胶唱机配色，按 id 做稳定哈希，同一个文件夹每次看到同一张
+const COVERS = [1,2,3,4,5,6,7,8,9,10,11].map(
+  (n) => "https://cdn.jsdelivr.net/gh/hhym/mygo-music-115-plugin@main/covers/cover" + (n < 10 ? "0" + n : n) + ".png",
+);
+
+function coverFor(seed) {
+  const text = String(seed || "");
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return COVERS[(h >>> 0) % COVERS.length];
+}
+
 const AUDIO_EXT = new Set([
   "mp3", "m4a", "m4b", "aac", "flac", "wav", "ape", "ogg", "oga", "opus",
   "wma", "amr", "aif", "aiff", "tta", "wv", "dsf", "dff", "mgg", "mid",
@@ -406,7 +421,7 @@ function audioShow(item, parentCid) {
   return {
     id: fileId(item),
     name: name.replace(/\.([a-z0-9]{1,5})$/i, ""),
-    imageUrl: "",
+    imageUrl: coverFor("f:" + String(item.pc || name)),
     description: "115 网盘 · " + dirName(parentCid) + " · " + formatSize(item.s),
     category: extOf(name).toUpperCase(),
     total: 1,
@@ -417,7 +432,7 @@ function folderShow(cid, name, count, path) {
   return {
     id: folderId(cid),
     name: name || dirName(cid),
-    imageUrl: "",
+    imageUrl: coverFor("d:" + cid),
     description:
       "115 网盘文件夹" +
       (count ? " · " + count + " 个音频" : "") +
@@ -694,7 +709,7 @@ function openFile(pickcode) {
   const show = showMeta(id) || {
     id,
     name: "单曲",
-    imageUrl: "",
+    imageUrl: coverFor(id),
     description: "115 网盘单曲",
     category: "",
     total: 1,
