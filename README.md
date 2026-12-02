@@ -3,12 +3,22 @@
 给 [MyGo Music](https://github.com/egoist/mygo-music)（葫芦音乐 / 千千静听同源内核）写的 115 网盘音源插件：把网盘当曲库，文件夹是专辑，文件夹里的音频是曲目，走 115 直链播放，不转存、不占本地。
 
 - 版本：1.0.4
-- 安装包：[dist/pan115-1.0.4.zip](dist/pan115-1.0.4.zip)
+- 安装包：[dist/pan115-1.0.6.zip](dist/pan115-1.0.4.zip)
 - 也收录在合集仓库 [hhym/mygo-music-plugins](https://github.com/hhym/mygo-music-plugins)
+
+## 界面
+
+音乐分类：文件夹和音频随机配黑胶唱机封面。
+
+![音乐](docs/screenshots/music-covers.png)
+
+我的音乐：每个专辑文件夹一张封面，副标题显示网盘路径。
+
+![我的音乐](docs/screenshots/my-music.png)
 
 ## 安装
 
-把 `dist/pan115-1.0.4.zip` 解压到 MyGo Music 的插件目录：
+把 `dist/pan115-1.0.6.zip` 解压到 MyGo Music 的插件目录：
 
 - Windows：`%APPDATA%\MyGo Music\plugins\pan115\`
 - macOS / Linux：对应 App 的 `plugins/pan115/`
