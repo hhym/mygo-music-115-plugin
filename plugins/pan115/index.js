@@ -618,12 +618,10 @@ async function catPage(cat, pageNumber) {
       "网盘里找不到「" + raw + "」。请到设置里把「" + cat.title + " · 文件夹路径」改成实际路径（相对根目录 CID，例如「媒体/音乐」），或直接填文件夹 CID。",
     );
   }
-  const result = await dirPage(cid, pageNumber, {
+  return dirPage(cid, pageNumber, {
     title: cat.title,
-    emptyText: dirPath(cid) + " 里没有文件夹或音频文件",
+    emptyText: "「" + cat.title + "」对应的网盘文件夹（" + dirPath(cid) + "）是空的，往里放音频或子文件夹就会显示",
   });
-  result.subtitle = result.subtitle.replace("网盘路径：" + dirPath(cid), "网盘路径：" + dirPath(cid) + "（" + cat.title + "）");
-  return result;
 }
 
 export async function browse({ page } = {}) {
