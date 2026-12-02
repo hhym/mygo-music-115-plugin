@@ -26,7 +26,7 @@ const PAGE_SIZE = 1000;
 const STREAM_TTL = 20 * 60 * 1000;
 // 专辑/文件夹的封面：11 套黑胶唱机配色，按 id 做稳定哈希，同一个文件夹每次看到同一张
 const COVERS = [1,2,3,4,5,6,7,8,9,10,11].map(
-  (n) => "https://cdn.jsdelivr.net/gh/hhym/mygo-music-115-plugin@main/covers/cover" + (n < 10 ? "0" + n : n) + ".png",
+  (n) => "https://cdn.jsdelivr.net/gh/hhym/mygo-music-115-plugin@pan115-v1.0.6/covers/cover" + (n < 10 ? "0" + n : n) + ".png",
 );
 
 function coverFor(seed) {
